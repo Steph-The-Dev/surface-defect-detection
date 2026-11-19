@@ -1,63 +1,78 @@
-# Industrial Surface Defect Detection 🔍
-
-[![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![Checked with mypy](https://img.shields.io/badge/mypy-checked-blue.svg)](http://mypy-lang.org/)
+# Surface Defect Detection
+ 
 [![CI](https://github.com/Steph-The-Dev/surface-defect-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/Steph-The-Dev/surface-defect-detection/actions/workflows/ci.yml)
-
-## 🎯 Overview
-This project leverages a background in visual signal processing to build an automated, interactive quality inspection tool. It evaluates metallic surfaces in real-time, detecting anomalies like fine scratches and dents using a combination of classical Computer Vision and modern software engineering patterns.
-
-## 🏗️ Project Structure
+[![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Checked with mypy](https://img.shields.io/badge/mypy-strict-blue.svg)](http://mypy-lang.org/)
+ 
+An interactive tool for detecting surface defects such as scratches and dents with classical computer vision. You upload an image, tune the pipeline in the sidebar and see each processing stage side by side.
+ 
+The project comes from my background in color grading, where reading histograms and separating signal from noise is daily work. Here the same thinking is applied to a simple inspection task, with clean, tested code as a base for later learning-based methods.
+ 
+<!-- Add a screenshot of the Streamlit app here, e.g. docs/screenshot.png -->
+ 
+## Pipeline
+ 
+```text
+BGR image → grayscale → Gaussian blur → thresholding → opening + closing → contours (area filter) → metrics
+```
+ 
+1. **Preprocessing:** Conversion to grayscale and Gaussian blur (adjustable kernel) to suppress sensor noise and fine texture.
+2. **Thresholding:** Three interchangeable strategies, implemented with the Strategy Pattern:
+   - **Otsu (global):** Chooses the threshold that minimizes intra-class variance. Works well when the histogram is clearly bimodal.
+   - **Adaptive (local):** Gaussian-weighted threshold per neighborhood (default 11×11). More robust to uneven lighting and reflections.
+   - **Manual (global):** Fixed threshold for direct comparison.
+3. **Morphological cleaning:** Opening removes isolated noise pixels, closing fills small gaps inside defects.
+4. **Contour analysis:** External contours (Suzuki & Abe, 1985, via OpenCV), filtered by a minimum area.
+5. **Metrics:** Defect area in percent of the image, number of detected regions, applied threshold and the grayscale histogram.
+## Dashboard
+ 
+The Streamlit app shows original, cleaned mask and highlighted defects next to each other, plus the intensity histogram. All parameters (blur kernel, threshold method, neighborhood size, C constant, morphology kernel, minimum area) can be changed live.
+ 
+The PASS/FAIL indicator uses a fixed demo rule (defect area > 1 %) and is not a calibrated quality criterion.
+ 
+## Project structure
+ 
 ```text
 surface-defect-detection/
-├── assets/             # Sample images for testing
-├── src/                # Core vision logic
-│   ├── __init__.py
-│   └── vision.py       # OOP Pipeline & Thresholding Strategies
-├── tests/              # Automated unit tests
-├── app.py              # Streamlit dashboard
-├── Makefile            # Automation for setup, test, and lint
-├── pyproject.toml      # Tooling configuration (Ruff, Mypy, Pytest)
-└── requirements.txt    # Project dependencies
+├── app.py                 # Streamlit dashboard
+├── src/vision.py          # Pipeline and threshold strategies
+├── tests/test_vision.py   # Unit tests on synthetic images
+├── assets/                # Synthetic sample image
+├── Makefile               # setup, test, lint, typecheck, run
+├── pyproject.toml         # ruff, mypy, pytest configuration
+└── requirements.txt
 ```
-
-## 🚀 Key Features & Architecture
-
-### 1. Object-Oriented Vision Pipeline
-The project follows a modular, extensible architecture. The `DefectDetectionPipeline` class encapsulates the entire vision flow, utilizing the **Strategy Pattern** for thresholding. This allows for seamless swapping between global (Otsu), local (Adaptive), and manual methods, providing a foundation for future integration of Deep Learning models.
-
-### 2. Advanced CV: Morphological Cleaning
-To ensure robustness against noise and uneven lighting, the pipeline incorporates **Morphological Operations**:
-- **Opening:** Mathematically removes small, bright noise specs (salt noise) from the binary mask.
-- **Closing:** Fills small holes and bridges gaps within detected defects to ensure contour continuity.
-
-### 3. Engineering Excellence
-- **Strict Typing:** 100% type-hint coverage verified with `mypy`.
-- **Automated Testing:** Comprehensive test suite with `pytest` covering edge cases and pipeline determinism.
-- **Modern Tooling:** Optimized linting and formatting using `ruff` for industry-standard code quality.
-
-## 🧠 The Mathematics of Binarization
-
-### Otsu's Automatic Thresholding
-Statistical global thresholding that minimizes intra-class variance to find the optimal separation in bimodal histograms.
-
-### Adaptive (Local) Thresholding
-Calculates local thresholds for small neighborhoods (e.g., 11x11), making it highly effective for metallic surfaces with complex reflections and uneven lighting.
-
-### Topological Structural Analysis
-Uses Suzuki’s (1985) border following algorithm to extract high-precision contours from the cleaned binary mask, filtered by area to eliminate microscopic artifacts.
-
-## 🛠️ Installation & Setup
-
-1. **Environment:** `conda create --name surface-inspection python=3.10 && conda activate surface-inspection`
-2. **Setup:** `make setup`
-3. **Run:** `make run`
-
-## 🧪 Development & QA
-Use the provided `Makefile` for standard development tasks:
-- `make test`: Run unit tests.
-- `make lint`: Check code quality.
-- `make typecheck`: Verify static types.
-- `make format`: Auto-format code.
-
-*(A synthetic test image `assets/sample_scratch.jpg` is provided for immediate validation.)*
+ 
+## Getting started
+ 
+```bash
+conda create --name surface-inspection python=3.10
+conda activate surface-inspection
+make setup
+make run
+```
+ 
+A synthetic test image is included at `assets/sample_scratch.jpg`.
+ 
+## Development
+ 
+```bash
+make test        # pytest with coverage
+make lint        # ruff
+make typecheck   # mypy (strict)
+make format      # ruff format
+```
+ 
+CI runs lint, type checking and tests on every push and pull request.
+ 
+## Limitations
+ 
+- **No evaluation on real data yet.** The pipeline has only been tested on a synthetic image and in unit tests. There are no precision/recall figures.
+- **Assumes dark defects on a lighter surface** (inverted binary thresholding). Bright defects or strongly textured surfaces need different settings or a different approach.
+- **Parameters are tuned by hand.** What works for one image may not transfer to another lighting setup — a classic domain shift problem.
+- **Not a production inspection system.** This is a learning and demonstration project.
+## Next steps
+ 
+- Evaluate on a public dataset (e.g. NEU-DET or MVTec AD) and report precision and recall per threshold strategy.
+- Compare the classical pipeline with a learning-based baseline using the same interface.
+ 
