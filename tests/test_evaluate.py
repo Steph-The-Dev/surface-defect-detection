@@ -14,7 +14,12 @@ from src.evaluate import (
 from src.evaluate import (
     main as evaluate_cli_main,
 )
-from src.samples import create_synthetic_benchmark_samples, load_sample_gallery
+from src.samples import (
+    create_synthetic_benchmark_samples,
+    export_sample_assets,
+    get_benchmark_pairs,
+    load_sample_gallery,
+)
 from src.vision import DefectDetectionPipeline, DefectPolarity
 
 
@@ -45,12 +50,17 @@ def test_evaluate_segmentation_metrics_exact_partial_and_empty() -> None:
         evaluate_segmentation(pred, np.zeros((12, 12), dtype=np.uint8))
 
 
-def test_benchmark_suite_and_sample_gallery() -> None:
-    gallery = load_sample_gallery()
-    assert len(gallery) >= 3
+def test_benchmark_suite_and_sample_gallery(tmp_path: Path) -> None:
+    exported = export_sample_assets(assets_dir=tmp_path)
+    assert len(exported) == 10
 
-    synth = create_synthetic_benchmark_samples(size=160)
-    pairs = [(s.image, s.ground_truth_mask) for s in synth if s.ground_truth_mask is not None]
+    gallery = load_sample_gallery()
+    assert len(gallery) == 6
+
+    all_synth = create_synthetic_benchmark_samples(size=160)
+    assert len(all_synth) == 5
+
+    pairs = get_benchmark_pairs(polarity=DefectPolarity.BRIGHT_ON_DARK, size=160)
     assert len(pairs) == 3
 
     pipeline = DefectDetectionPipeline(
@@ -78,7 +88,11 @@ def test_evaluate_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[s
     imgs_dir.mkdir()
     masks_dir.mkdir()
 
-    synth = create_synthetic_benchmark_samples(size=120)
+    synth = [
+        s
+        for s in create_synthetic_benchmark_samples(size=120)
+        if s.recommended_polarity == DefectPolarity.BRIGHT_ON_DARK
+    ]
     for idx, sample in enumerate(synth):
         if sample.ground_truth_mask is not None:
             cv2.imwrite(str(imgs_dir / f"part_{idx}.png"), sample.image)

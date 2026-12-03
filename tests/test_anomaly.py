@@ -57,8 +57,8 @@ class _FakeAutoencoderSession:
 
 def test_mahalanobis_patch_strategy_detects_scratches_and_clears_uniform() -> None:
     samples = create_synthetic_benchmark_samples()
-    defective_sample = samples[0]
-    clean_sample = samples[2]
+    defective_sample = next(s for s in samples if s.key == "steel_scratches_gt")
+    clean_sample = next(s for s in samples if s.key == "clean_reference")
 
     strategy = MahalanobisPatchStrategy(patch_size=7, z_threshold=4.0)
     pipeline = DefectDetectionPipeline(

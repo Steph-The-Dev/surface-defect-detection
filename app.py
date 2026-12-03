@@ -13,7 +13,7 @@ import streamlit as st
 
 from src.anomaly import MahalanobisPatchStrategy, OnnxAnomalyStrategy
 from src.evaluate import benchmark_suite, evaluate_segmentation, summaries_to_records
-from src.samples import SampleSurface, create_synthetic_benchmark_samples, load_sample_gallery
+from src.samples import SampleSurface, get_benchmark_pairs, load_sample_gallery
 from src.vision import (
     AdaptiveThreshold,
     CannyEdgeStrategy,
@@ -54,6 +54,20 @@ def decode_uploaded_mask(raw_bytes: bytes) -> GrayImage:
     if decoded is None or decoded.size == 0:
         raise ValueError("Uploaded mask file could not be decoded.")
     return np.asarray(decoded, dtype=np.uint8)
+
+
+POLARITY_LABELS: dict[DefectPolarity, str] = {
+    DefectPolarity.BRIGHT_ON_DARK: "Bright on Dark (Scratches)",
+    DefectPolarity.DARK_ON_LIGHT: "Dark on Light (Pits / Cracks)",
+    DefectPolarity.BOTH: "Both (Dual Polarity)",
+}
+
+
+def _select_sample(idx: int, polarity: DefectPolarity, use_tophat: bool) -> None:
+    """Callback updating active sample index and syncing recommended sidebar presets."""
+    st.session_state["selected_sample_idx"] = idx
+    st.session_state["cfg_polarity"] = POLARITY_LABELS[polarity]
+    st.session_state["cfg_tophat"] = use_tophat
 
 
 @st.cache_data(show_spinner=False)
@@ -167,13 +181,13 @@ def render_single_inspection(
     cols = st.columns(4 if show_heatmap else 3)
 
     with cols[0]:
-        st.image(image, channels="BGR", caption="1. Original Surface")
+        st.image(image, channels="BGR", caption="1. Original Surface", width="stretch")
     with cols[1]:
-        st.image(results.threshold_mask, caption="2. Filtered Binary Mask")
+        st.image(results.threshold_mask, caption="2. Filtered Binary Mask", width="stretch")
     if show_heatmap and results.anomaly_heatmap is not None:
         with cols[2]:
             heatmap_rgb = cv2.cvtColor(results.anomaly_heatmap, cv2.COLOR_BGR2RGB)
-            st.image(heatmap_rgb, caption="3. Anomaly Score Heatmap")
+            st.image(heatmap_rgb, caption="3. Anomaly Score Heatmap", width="stretch")
         final_col = cols[3]
         final_caption = "4. Classified Anomalies"
     else:
@@ -182,7 +196,7 @@ def render_single_inspection(
 
     with final_col:
         result_rgb = cv2.cvtColor(results.result_image, cv2.COLOR_BGR2RGB)
-        st.image(result_rgb, caption=final_caption)
+        st.image(result_rgb, caption=final_caption, width="stretch")
 
     st.caption(
         "Overlay Legend: **Orange-Red** = Scratch · "
@@ -196,7 +210,7 @@ def render_single_inspection(
             df_regions = pd.DataFrame(records)
             if pipeline.mm_per_pixel is None and "area_mm2" in df_regions.columns:
                 df_regions = df_regions.drop(columns=["area_mm2"])
-            st.dataframe(df_regions, use_container_width=True, hide_index=True)
+            st.dataframe(df_regions, width="stretch", hide_index=True)
 
             exp_c1, exp_c2 = st.columns(2)
             csv_bytes = df_regions.to_csv(index=False).encode("utf-8")
@@ -225,7 +239,7 @@ def render_single_inspection(
     # Interactive Altair Histogram
     with st.expander("📈 Pixel Intensity Distribution", expanded=False):
         chart = build_histogram_chart(results.histogram, results.applied_threshold)
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
 
 
 def render_batch_inspection(
@@ -275,7 +289,7 @@ def render_batch_inspection(
     b4.metric("Mean Defect Area", f"{mean_area:.2f}%")
 
     df_batch = pd.DataFrame(batch_rows)
-    st.dataframe(df_batch, use_container_width=True, hide_index=True)
+    st.dataframe(df_batch, width="stretch", hide_index=True)
 
     c_dl, c_dist = st.columns([1, 2])
     with c_dl:
@@ -301,7 +315,7 @@ def render_batch_inspection(
                 )
                 .properties(height=180)
             )
-            st.altair_chart(bar, use_container_width=True)
+            st.altair_chart(bar, width="stretch")
 
 
 def render_benchmark_tab(pipeline: DefectDetectionPipeline) -> None:
@@ -315,7 +329,7 @@ def render_benchmark_tab(pipeline: DefectDetectionPipeline) -> None:
     bench_source = st.radio(
         "Benchmark Dataset",
         [
-            "Built-in Synthetic Ground-Truth Suite (3 Surfaces)",
+            "Built-in Synthetic Ground-Truth Suite",
             "Custom Image + Ground-Truth Mask Upload",
         ],
         horizontal=True,
@@ -323,8 +337,7 @@ def render_benchmark_tab(pipeline: DefectDetectionPipeline) -> None:
 
     pairs: list[tuple[ColorImage, GrayImage]] = []
     if bench_source.startswith("Built-in"):
-        synth = create_synthetic_benchmark_samples()
-        pairs = [(s.image, s.ground_truth_mask) for s in synth if s.ground_truth_mask is not None]
+        pairs = get_benchmark_pairs(polarity=pipeline.polarity)
     else:
         u1, u2 = st.columns(2)
         img_files = u1.file_uploader(
@@ -356,7 +369,7 @@ def render_benchmark_tab(pipeline: DefectDetectionPipeline) -> None:
 
     summaries = benchmark_suite(pairs, pipeline)
     df_bench = pd.DataFrame(summaries_to_records(summaries))
-    st.dataframe(df_bench, use_container_width=True, hide_index=True)
+    st.dataframe(df_bench, width="stretch", hide_index=True)
 
     chart = (
         alt.Chart(df_bench)
@@ -375,7 +388,7 @@ def render_benchmark_tab(pipeline: DefectDetectionPipeline) -> None:
         )
         .properties(height=240)
     )
-    st.altair_chart(chart, use_container_width=True)
+    st.altair_chart(chart, width="stretch")
 
     st.download_button(
         "⬇️ Download Benchmark Leaderboard (CSV)",
@@ -398,20 +411,25 @@ def main() -> None:
         "illumination normalization, classical CV, unsupervised ML, and QC gating."
     )
 
+    st.session_state.setdefault("selected_sample_idx", 0)
+    st.session_state.setdefault(
+        "cfg_polarity",
+        POLARITY_LABELS[DefectPolarity.BRIGHT_ON_DARK],
+    )
+    st.session_state.setdefault("cfg_tophat", True)
+
     # --- SIDEBAR CONFIGURATION ---
     with st.sidebar:
         st.header("⚙️ Pipeline Configuration")
 
         with st.expander("🛡️ Preprocessing & Illumination", expanded=True):
-            polarity_label = st.selectbox(
-                "Defect Polarity",
-                [
-                    "Bright on Dark (Scratches)",
-                    "Dark on Light (Pits / Cracks)",
-                    "Both (Dual Polarity)",
-                ],
-                index=0,
-                help="Select whether anomalies appear brighter, darker, or both on the surface.",
+            polarity_label = str(
+                st.selectbox(
+                    "Defect Polarity",
+                    list(POLARITY_LABELS.values()),
+                    key="cfg_polarity",
+                    help="Select whether anomalies appear brighter, darker, or both on surface.",
+                )
             )
             if polarity_label.startswith("Bright"):
                 polarity = DefectPolarity.BRIGHT_ON_DARK
@@ -438,10 +456,12 @@ def main() -> None:
             if use_clahe:
                 clahe_clip = st.slider("CLAHE Clip Limit", 0.5, 8.0, 2.0, step=0.5)
 
-            use_tophat = st.checkbox(
-                "Enable Top-Hat / Black-Hat Illumination Removal",
-                value=False,
-                help="Morphologically subtracts uneven background lighting gradients.",
+            use_tophat = bool(
+                st.checkbox(
+                    "Enable Top-Hat / Black-Hat Illumination Removal",
+                    key="cfg_tophat",
+                    help="Morphologically subtracts uneven background lighting gradients.",
+                )
             )
             tophat_size = 15
             if use_tophat:
@@ -607,14 +627,34 @@ def main() -> None:
             st.info("Upload a valid `.onnx` model in the sidebar or select another strategy.")
         elif source_mode == "1-Click Sample Gallery":
             samples = cached_sample_gallery()
-            sample_names = [s.name for s in samples]
-            chosen_idx = st.selectbox(
-                "Select Reference Surface",
-                range(len(sample_names)),
-                format_func=lambda i: sample_names[i],
-            )
-            chosen = samples[chosen_idx]
-            st.caption(chosen.description)
+            active_idx = int(st.session_state.get("selected_sample_idx", 0))
+            if active_idx >= len(samples):
+                active_idx = 0
+
+            st.markdown("##### 🖼️ Choose a Sample Surface")
+            thumb_cols = st.columns(len(samples))
+            for idx, sample in enumerate(samples):
+                with thumb_cols[idx]:
+                    thumb_rgb = cv2.cvtColor(sample.image, cv2.COLOR_BGR2RGB)
+                    st.image(thumb_rgb, width="stretch")
+                    is_selected = idx == active_idx
+                    btn_label = "✓ Active" if is_selected else "Inspect"
+                    btn_type: Literal["primary", "secondary"] = (
+                        "primary" if is_selected else "secondary"
+                    )
+                    st.button(
+                        btn_label,
+                        key=f"sample_btn_{sample.key}",
+                        type=btn_type,
+                        width="stretch",
+                        help=f"{sample.name}: {sample.description}",
+                        on_click=_select_sample,
+                        args=(idx, sample.recommended_polarity, sample.recommended_tophat),
+                    )
+                    st.caption(f"**{sample.name}**")
+
+            chosen = samples[active_idx]
+            st.info(f"**Active Sample:** {chosen.name} — {chosen.description}")
             render_single_inspection(
                 image=chosen.image,
                 pipeline=pipeline,

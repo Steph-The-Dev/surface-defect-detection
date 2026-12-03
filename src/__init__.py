@@ -6,7 +6,13 @@ from src.evaluate import (
     benchmark_suite,
     evaluate_segmentation,
 )
-from src.samples import SampleSurface, create_synthetic_benchmark_samples, load_sample_gallery
+from src.samples import (
+    SampleSurface,
+    create_synthetic_benchmark_samples,
+    export_sample_assets,
+    get_benchmark_pairs,
+    load_sample_gallery,
+)
 from src.vision import (
     AdaptiveThreshold,
     CannyEdgeStrategy,
@@ -57,6 +63,8 @@ __all__ = [
     "classify_defect_geometry",
     "create_synthetic_benchmark_samples",
     "evaluate_segmentation",
+    "export_sample_assets",
+    "get_benchmark_pairs",
     "load_sample_gallery",
     "regions_to_records",
 ]
