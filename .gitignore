@@ -1,6 +1,28 @@
+# Byte-compiled / caches
 __pycache__/
-.vscode/
-.DS_Store
-*.pyc
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
 venv/
+ENV/
 .env
+
+# Tooling & test caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging / build artifacts
+build/
+dist/
+*.egg-info/
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
