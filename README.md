@@ -54,7 +54,7 @@ surface-defect-detection/
 ├── .github/workflows/
 │   └── ci.yml              # Automated Ruff, Mypy (strict), and Pytest matrix
 ├── .streamlit/
-│   └── config.toml         # Light/Dark industrial theme & Cloud upload limits
+│   └── config.toml         # Light/Dark industrial theme & upload limits
 ├── assets/
 │   ├── masks/              # Pixel-accurate binary ground-truth masks
 │   ├── samples/            # Synthetic industrial benchmark surfaces
@@ -66,12 +66,12 @@ surface-defect-detection/
 │   ├── evaluate.py         # Pixel-level IoU / Dice / Precision / Recall engine & CLI
 │   └── samples.py          # 1-Click gallery & synthetic ground-truth benchmark surfaces
 ├── tests/                  # Unit, integration & headless Streamlit AppTest suite
-├── .python-version         # Pins Python 3.12 for Streamlit Community Cloud wheels
+├── .python-version         # Pins the Python 3.12 runtime
 ├── app.py                  # Multi-tab Streamlit inspection & benchmarking dashboard
-├── streamlit_app.py        # Canonical Streamlit Community Cloud entrypoint
+├── streamlit_app.py        # Streamlit entrypoint (launches app.py)
 ├── Makefile                # Developer automation shortcuts
 ├── pyproject.toml          # Packaging & strict QA configuration
-└── requirements.txt        # Cloud & local runtime dependencies (incl. ONNX Runtime)
+└── requirements.txt        # Runtime dependencies (incl. ONNX Runtime)
 ```
 
 ---
@@ -104,7 +104,7 @@ Each connected component surviving `min_defect_area` is analyzed on its local RO
 
 ## 🖥️ Interactive Dashboard Suite
 
-Launching `streamlit run app.py` provides three dedicated workflows:
+Launching `streamlit run streamlit_app.py` provides three dedicated workflows:
 
 1. **🔍 Single Surface Inspection**
    - Instant **1-Click Sample Gallery** (bundled steel scratch + synthetic ground-truth surfaces) or custom image upload.
@@ -138,16 +138,7 @@ streamlit run streamlit_app.py
 make run
 ```
 
-### 3. Deploy on Streamlit Community Cloud
-
-The repository is pre-configured for **1-click deployment** on [Streamlit Community Cloud](https://share.streamlit.io/):
-
-1. Push this repository to GitHub.
-2. Sign in at **[share.streamlit.io](https://share.streamlit.io/)** and click **Create app**.
-3. Select your repository, branch (`main`), and keep the default **Main file path** (`streamlit_app.py`).
-4. Click **Deploy!** — Streamlit Cloud automatically reads `.python-version` (`3.12`), `requirements.txt` (headless OpenCV + ONNX Runtime), and `.streamlit/config.toml`.
-
-### 4. Programmatic Python Usage
+### 3. Programmatic Python Usage
 
 ```python
 import cv2
@@ -200,7 +191,7 @@ The codebase enforces **100% strict static typing** (`mypy --strict`), PEP 8 lin
 
 | Task | Command | Make Shortcut |
 | :--- | :--- | :--- |
-| Run unit & integration tests | `pytest -v tests/` | `make test` |
+| Run unit & integration tests | `pytest --cov=src tests/` | `make test` |
 | Lint & check formatting | `ruff check . && ruff format --check .` | `make lint` |
-| Run strict static type analysis | `mypy src/ app.py tests/` | `make typecheck` |
+| Run strict static type analysis | `mypy src/ app.py streamlit_app.py tests/` | `make typecheck` |
 | Run full QA gate | All of the above | `make check` |
