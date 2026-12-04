@@ -92,7 +92,7 @@ class MahalanobisPatchStrategy(SegmentationStrategy):
         image: GrayImage,
         polarity: DefectPolarity = DefectPolarity.BRIGHT_ON_DARK,
     ) -> tuple[GrayImage, float | None, GrayImage | None]:
-        if int(image.min()) == int(image.max()):
+        if int(np.min(image)) == int(np.max(image)):
             zeros = np.zeros_like(image)
             return zeros, self.z_threshold, zeros
 

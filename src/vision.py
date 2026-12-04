@@ -201,8 +201,8 @@ class OtsuThreshold(SegmentationStrategy):
         polarity: DefectPolarity = DefectPolarity.BRIGHT_ON_DARK,
     ) -> tuple[GrayImage, float | None]:
         target = _deviation_from_median(image) if polarity == DefectPolarity.BOTH else image
-        min_val = int(target.min())
-        max_val = int(target.max())
+        min_val = int(np.min(target))
+        max_val = int(np.max(target))
         if min_val == max_val:
             return np.zeros_like(image), float(min_val)
 
