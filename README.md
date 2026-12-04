@@ -53,7 +53,11 @@ flowchart LR
 surface-defect-detection/
 ├── .github/workflows/
 │   └── ci.yml              # Automated Ruff, Mypy (strict), and Pytest matrix
+├── .streamlit/
+│   └── config.toml         # Light/Dark industrial theme & Cloud upload limits
 ├── assets/
+│   ├── masks/              # Pixel-accurate binary ground-truth masks
+│   ├── samples/            # Synthetic industrial benchmark surfaces
 │   └── sample_scratch.jpg  # Reference metallic scratch image
 ├── src/
 │   ├── __init__.py         # Public package API
@@ -61,11 +65,13 @@ surface-defect-detection/
 │   ├── anomaly.py          # MahalanobisPatchStrategy (PaDiM-lite) & OnnxAnomalyStrategy
 │   ├── evaluate.py         # Pixel-level IoU / Dice / Precision / Recall engine & CLI
 │   └── samples.py          # 1-Click gallery & synthetic ground-truth benchmark surfaces
-├── tests/                  # 23 unit & integration tests (vision, anomaly, evaluation)
+├── tests/                  # Unit, integration & headless Streamlit AppTest suite
+├── .python-version         # Pins Python 3.12 for Streamlit Community Cloud wheels
 ├── app.py                  # Multi-tab Streamlit inspection & benchmarking dashboard
+├── streamlit_app.py        # Canonical Streamlit Community Cloud entrypoint
 ├── Makefile                # Developer automation shortcuts
 ├── pyproject.toml          # Packaging & strict QA configuration
-└── requirements.txt        # Core runtime dependencies
+└── requirements.txt        # Cloud & local runtime dependencies (incl. ONNX Runtime)
 ```
 
 ---
@@ -124,15 +130,24 @@ cd surface-defect-detection
 pip install -e ".[dev]"
 ```
 
-### 2. Launch the Dashboard
+### 2. Launch the Dashboard Locally
 
 ```bash
-streamlit run app.py
+streamlit run streamlit_app.py
 # or via Make:
 make run
 ```
 
-### 3. Programmatic Python Usage
+### 3. Deploy on Streamlit Community Cloud
+
+The repository is pre-configured for **1-click deployment** on [Streamlit Community Cloud](https://share.streamlit.io/):
+
+1. Push this repository to GitHub.
+2. Sign in at **[share.streamlit.io](https://share.streamlit.io/)** and click **Create app**.
+3. Select your repository, branch (`main`), and keep the default **Main file path** (`streamlit_app.py`).
+4. Click **Deploy!** — Streamlit Cloud automatically reads `.python-version` (`3.12`), `requirements.txt` (headless OpenCV + ONNX Runtime), and `.streamlit/config.toml`.
+
+### 4. Programmatic Python Usage
 
 ```python
 import cv2
@@ -158,7 +173,9 @@ pipeline = DefectDetectionPipeline(
 result = pipeline.process(image, MahalanobisPatchStrategy(patch_size=7, z_threshold=3.5))
 verdict = QualityGate(max_defect_percentage=1.0, max_defect_count=5).evaluate(result)
 
-print(f"Passed: {verdict.passed} | Area: {result.defect_percentage:.2f}% | Regions: {len(result.regions)}")
+print(
+    f"Passed: {verdict.passed} | Area: {result.defect_percentage:.2f}% | Regions: {len(result.regions)}"
+)
 ```
 
 ---

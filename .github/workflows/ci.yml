@@ -34,7 +34,7 @@ jobs:
           ruff format --check .
 
       - name: Run Mypy strict type checking
-        run: mypy src/ app.py tests/
+        run: mypy src/ app.py streamlit_app.py tests/
 
       - name: Run Pytest with coverage
         run: pytest --cov=src tests/

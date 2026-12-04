@@ -3,11 +3,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Virtual environments
+# Virtual environments & secrets
 .venv/
 venv/
 ENV/
 .env
+.streamlit/secrets.toml
 
 # Tooling & test caches
 .pytest_cache/

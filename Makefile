@@ -24,9 +24,9 @@ format:
 	ruff format .
 
 typecheck:
-	mypy src/ app.py tests/
+	mypy src/ app.py streamlit_app.py tests/
 
 check: lint typecheck test
 
 run:
-	streamlit run app.py
+	streamlit run streamlit_app.py
